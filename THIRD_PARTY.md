@@ -1,6 +1,6 @@
 # Lucide
 
-The icons in `assets`, except `play`, `shade_*` and those in `xmas`, are from [Lucide](https://lucide.dev).
+The icons in `assets`, except `logo`, `play`, `shade_*` and those in `intro` and `xmas`, are from [Lucide](https://lucide.dev).
 
 ISC License
 

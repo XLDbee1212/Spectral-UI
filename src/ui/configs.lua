@@ -38,7 +38,7 @@ function Configs.Make(ui, options)
 	ui.Theme:Bind(drawRows)
 
 	local function overwrite(name)
-		ui.Popups:Ask({ Title = "Overwrite Profile", Text = 'Are you sure you want to overwrite "' .. name .. '" with your current settings?', Confirm = "Overwrite", Icon = "save", Confirmed = function()
+		ui.Popups:Ask({ Title = "Overwrite Profile", Text = 'Overwrite "' .. name .. '" with your current settings?', Confirm = "Overwrite", Icon = "save", Confirmed = function()
 			ui:Notify(store:Save(name) and 'Overwrote "' .. name .. '"' or 'Couldn\'t save "' .. name .. '"', "save")
 			refresh(name)
 		end })
@@ -61,7 +61,7 @@ function Configs.Make(ui, options)
 				if not new or new == name then
 					return problem
 				elseif not store:Rename(name, new) then
-					return "The profile couldn't be renamed."
+					return "Couldn't rename the profile."
 				end
 				refresh(new)
 				ui:Notify('Renamed "' .. name .. '" to "' .. new .. '"', "pencil")
@@ -87,9 +87,9 @@ function Configs.Make(ui, options)
 			table.insert(choices, { Key = "rename", Text = "Rename", Icon = "pencil" })
 		end
 		if name ~= store.profile then
-			table.insert(choices, { Key = "overwrite", Text = "Overwrite", Icon = "save", Hint = "Saves your current settings into it." })
+			table.insert(choices, { Key = "overwrite", Text = "Overwrite", Icon = "save" })
 		end
-		table.insert(choices, { Key = "auto", Text = "Auto Load", Icon = "play", Hint = "Loads it when the script starts." })
+		table.insert(choices, { Key = "auto", Text = "Auto Load", Icon = "play" })
 		ui.Popups:List({ Anchor = anchor, Options = choices, IsChosen = function(key)
 			return key == "auto" and store.auto == name
 		end, Pick = function(key)
@@ -166,7 +166,7 @@ function Configs.Make(ui, options)
 		end },
 		{ Text = "Delete", Icon = "trash", Kind = "Danger", Clicked = function()
 			local name = selected
-			ui.Popups:Ask({ Title = "Delete Profile", Text = 'Are you sure you want to delete "' .. name .. '"?', Confirm = "Delete", Icon = "trash", IsDanger = true, Confirmed = function()
+			ui.Popups:Ask({ Title = "Delete Profile", Text = 'Delete "' .. name .. '"?', Confirm = "Delete", Icon = "trash", IsDanger = true, Confirmed = function()
 				ui:Notify(store:Delete(name) and 'Deleted "' .. name .. '"' or 'Couldn\'t delete "' .. name .. '"', "trash")
 				refresh(store.profile)
 			end })
@@ -184,7 +184,7 @@ function Configs.Make(ui, options)
 				refresh(name)
 				ui:Notify('Created "' .. name .. '"', "file-plus")
 			else
-				problem = "The profile couldn't be saved."
+				problem = "Couldn't save the profile."
 			end
 		end
 		if problem then
@@ -214,7 +214,7 @@ function Configs.Make(ui, options)
 			store:SaveNow()
 			local isFine = store:Import(name, data, wanted) and store:Load(name)
 			refresh(isFine and name or nil)
-			ui:Notify(isFine and 'Loaded "' .. name .. '"' or "The profile couldn't be saved.", "folder-open")
+			ui:Notify(isFine and 'Loaded "' .. name .. '"' or "Couldn't save the profile.", "folder-open")
 		end
 
 		local share = right:Card("Share")
@@ -227,7 +227,7 @@ function Configs.Make(ui, options)
 				elseif text then
 					setclipboard(text)
 				end
-				ui:Notify(text and "Copied. Send the code to anybody." or problem, "file-code")
+				ui:Notify(text and "Copied" or problem, "file-code")
 			end },
 			{ Text = "Import", Icon = "file-plus", Kind = "Primary", Clicked = function()
 				local data, problem, count = Share.Decode(ui.options.Name, code.Text, wanted)
@@ -235,7 +235,7 @@ function Configs.Make(ui, options)
 					ui.Popups:Hint(code, { Text = problem, Anchor = code })
 					return
 				end
-				ui.Popups:Ask({ Title = "Import Config", Text = count .. " settings, as a new profile.", Confirm = "Import", Icon = "file-plus", Confirmed = function()
+				ui.Popups:Ask({ Title = "Import Config", Text = count .. " settings in a new profile.", Confirm = "Import", Icon = "file-plus", Confirmed = function()
 					code.Text = ""
 					addProfile("Imported", data)
 				end })

@@ -40,7 +40,8 @@ Saving and the packed icons need the file functions of the executor and `getcust
 | `Folder` | Folder for profiles, default `Name`. The icons are next to it in `<Folder>_assets`, or in short file names beside the folder |
 | `Title`, `Subtitle` | Text at the top left |
 | `Version` | Short text on a plate at the foot of the sidebar, like `V1.0` |
-| `Logo` | Picture at the top left |
+| `Logo` | Picture at the top left. `"logo"` is the packed one of Spectral |
+| `HasIntro` | `true` plays the intro when the menu opens for the first time. It is made for the packed logo, so use it with `Logo = "logo"` |
 | `Width`, `Height` | Size at the start, default 980 x 610 |
 | `Parent` | Default `gethui()`, or PlayerGui |
 | `Preset` | Colors at the start, see [Look](#look). Default `Glass` |
@@ -60,7 +61,7 @@ Saving and the packed icons need the file functions of the executor and `getcust
 | `ui:SetTransport(text, isRunning)` | Text and icon of the Start/Stop button |
 | `ui:Notify(text, icon)` | Short message on the screen, see [Messages](#messages) |
 | `tab.running:Set(1)` | Dot at the tab in the sidebar, `0` takes it away |
-| `ui.Popups:Ask({ Title, Text, Confirm, Icon, IsDanger, Confirmed })` | Question with two buttons |
+| `ui.Popups:Ask({ Title, Text, Lines, Confirm, Icon, IsDanger, Confirmed })` | Question with two buttons. `Lines` is how many lines `Text` has, 2 by default, and 0 for only the title |
 | `ui.Popups:Prompt({ Title, Value, Placeholder, Confirm, Icon, Confirmed })` | Question with a text field. `Confirmed(text)` returns what is wrong with the text, or nothing |
 | `ui.Blur:Set(isOn)`, `ui.Theme:SetBlurred(isOn)` | Blur behind the menu, and the thinner glass that goes with it |
 | `ui:Track(connection)`, `ui.OnUnload(callback)` | Disconnected or run on unload |
@@ -86,6 +87,8 @@ The settings tab has a card for them: on or off (`ui_notices`), and for how long
 | `Bounce` | How far springs swing past their end. 1 is normal, 0 is not at all |
 | `IsOff` | `true` turns all animations off |
 
+An open list stays at its button when the page is scrolled, and closes when the button is out of sight.
+
 All animations share one connection, which only exists while something moves. Only the open page is in the menu, so the number of tabs does not slow it down.
 
 ## Look
@@ -108,9 +111,10 @@ Font and roundness are shared by all menus of one loaded library.
 
 | Card method | Options |
 |---|---|
-| `Toggle` | `Flag, Text, Default` |
+| `Toggle` | `Flag, Text, Default, Ask`. `Ask(turnOn)` runs instead of turning it on, and it goes on when `turnOn()` is called: for a question first |
 | `Slider` | `Flag, Text, Min, Max, Step, Default, Format, Changed` |
 | `Dropdown`, `MultiDropdown` | `Flag, Text, Default, Options = { { Key, Text, Icon, Hint, Make } }, Nothing, Lock`. `Make()` returns an own object as the picture, `Nothing` is the text when nothing is chosen, and `Lock(key)` returns why an option can't be used yet |
+| `Pictures` | `Flag, Text, Default, Options = { { Key, Text, Short, Icon, Tint, Make } }, Multi, IsLast`: tiles with a picture, one or with `Multi` many can be picked. `IsLast` lets the last card of a full page change its columns with the width |
 | `Keybind` | `Flag, Text, Default`. Without a default it has no key until one is chosen |
 | `ThemeColor` | `Text, Get, Set, HasAlpha` |
 | `Input` | `Placeholder, Entered, Changed` |
@@ -122,7 +126,7 @@ Font and roundness are shared by all menus of one loaded library.
 | `Grid` | `(emptyText)`, returns `.Set({ { Icon, Count, Text, Hint, Object, Paint, IsDim, Badge, Size } })` |
 | `Custom` | `(height)`, returns an empty Frame |
 
-Toggles, sliders, dropdowns, keybinds, theme colors and meters also take `Hint` and `When = function(get) return get("flag") end`, which grays them out while it is false. `Transient = true` keeps a toggle or slider out of the saved file.
+Toggles, sliders, dropdowns, keybinds, theme colors and meters also take `Hint` and `When = function(get) return get("flag") end`, which grays them out while it is false. They can still be changed then. `Transient = true` keeps a toggle or slider out of the saved file.
 
 Icons are a packed name (`chevron-down`, `file-code`, `file-plus`, `folder-open`, `maximize`, `minimize`, `minus`, `pencil`, `play`, `refresh`, `save`, `settings`, `trash`, `x`), an asset id, or an `rbxassetid://` string. `Spectral.Assets.Register({ name = id })` adds names. `Grid` takes full addresses only: `Spectral.Assets.Get(name)` returns the one of a name.
 

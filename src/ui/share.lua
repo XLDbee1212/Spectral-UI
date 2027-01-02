@@ -28,7 +28,7 @@ function Share.Encode(name, data)
 		return buffer.tostring(coder:Base64Encode(packed))
 	end)
 	if not ok then
-		return nil, "The code couldn't be made."
+		return nil, "Couldn't make the code."
 	end
 	return getWord(name) .. "1:" .. code
 end
@@ -39,11 +39,11 @@ function Share.Decode(name, text, isShared)
 	if text == "" then
 		return nil, "Paste a code first."
 	elseif #text > MOST_TEXT then
-		return nil, "This is no code of this script."
+		return nil, "That's not a code for this script."
 	end
 	local version, code = text:match(word .. "(%d+):([%w%+/=]+)")
 	if not version then
-		return nil, "This is no code of this script."
+		return nil, "That's not a code for this script."
 	elseif version ~= "1" then
 		return nil, "This code is from a newer version."
 	end
@@ -57,7 +57,7 @@ function Share.Decode(name, text, isShared)
 		return HttpService:JSONDecode(buffer.tostring(coder:DecompressBuffer(packed, Enum.CompressionAlgorithm.Zstd)))
 	end)
 	if not ok or type(data) ~= "table" then
-		return nil, "This code is not complete."
+		return nil, "Part of the code is missing."
 	end
 	local clean, count = {}, 0
 	for flag, value in pairs(data) do
@@ -67,7 +67,7 @@ function Share.Decode(name, text, isShared)
 		end
 	end
 	if count == 0 then
-		return nil, "There are no settings in this code."
+		return nil, "This code has no settings in it."
 	end
 	return clean, nil, count
 end

@@ -4,22 +4,22 @@ local Motion = {}
 Motion.__index = Motion
 
 Motion.Openings = {
-	{ Key = "Zoom", Text = "Zoom", Hint = "Grows out of the open button and shrinks back into it." },
-	{ Key = "Pop", Text = "Pop", Hint = "Springs up in its place." },
-	{ Key = "Slide", Text = "Slide", Hint = "Comes up from below." },
-	{ Key = "Reveal", Text = "Reveal", Hint = "A soft edge uncovers it from the top." },
-	{ Key = "Fade", Text = "Fade", Hint = "Only fades. The lightest one." },
-	{ Key = "None", Text = "None", Hint = "There at once." },
+	{ Key = "Zoom", Text = "Zoom" },
+	{ Key = "Pop", Text = "Pop" },
+	{ Key = "Slide", Text = "Slide" },
+	{ Key = "Reveal", Text = "Reveal" },
+	{ Key = "Fade", Text = "Fade", Hint = "Best for FPS." },
+	{ Key = "None", Text = "None", Hint = "No animation." },
 }
 Motion.Turns = {
-	{ Key = "Menu", Text = "Like the Menu", Hint = "A page goes and the next one comes the way the menu closes and opens." },
-	{ Key = "Zoom", Text = "Zoom", Hint = "Shrinks into its button, and the next page grows out of its own." },
-	{ Key = "Pop", Text = "Pop", Hint = "Shrinks away, and the next page springs up." },
-	{ Key = "Reveal", Text = "Reveal", Hint = "A soft edge covers it and uncovers the next page." },
-	{ Key = "Cascade", Text = "Cascade", Hint = "The cards come in one after another." },
-	{ Key = "Slide", Text = "Slide", Hint = "The page moves in as one." },
-	{ Key = "Fade", Text = "Fade", Hint = "Only fades." },
-	{ Key = "None", Text = "None", Hint = "There at once." },
+	{ Key = "Menu", Text = "Like the Menu", Hint = "Same as opening the menu." },
+	{ Key = "Zoom", Text = "Zoom" },
+	{ Key = "Pop", Text = "Pop" },
+	{ Key = "Reveal", Text = "Reveal" },
+	{ Key = "Cascade", Text = "Cascade" },
+	{ Key = "Slide", Text = "Slide" },
+	{ Key = "Fade", Text = "Fade" },
+	{ Key = "None", Text = "None", Hint = "No animation." },
 }
 
 local Value = {}

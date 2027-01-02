@@ -105,7 +105,7 @@ local function makeRow(card, options, height)
 	row.on = ui.Motion:Ease(1, draw)
 	Kit.Hover(row.frame, function(isHovered)
 		row.isHovered = isHovered
-		row.hover:Set(isHovered and row.enabled and 1 or 0)
+		row.hover:Set(isHovered and 1 or 0)
 		if options.Hint then
 			if isHovered then
 				ui.Popups:Hint(row, { Text = options.Hint, Anchor = row.frame })
@@ -118,7 +118,6 @@ local function makeRow(card, options, height)
 		if row.enabled ~= isEnabled then
 			row.enabled = isEnabled
 			row.on:Set(isEnabled and 1 or 0)
-			row.hover:Set(isEnabled and row.isHovered and 1 or 0)
 		end
 	end
 	function row.Dim()
@@ -169,7 +168,7 @@ function Card:Toggle(options)
 		slide:Set(value and 1 or 0)
 	end)
 	row.frame.InputBegan:Connect(function(input)
-		if Kit.IsPress(input) and row.enabled then
+		if Kit.IsPress(input) then
 			held:Set(1)
 		end
 	end)
@@ -182,9 +181,13 @@ function Card:Toggle(options)
 		held:Set(0)
 	end)
 	row.frame.Activated:Connect(function()
-		if row.enabled then
-			store:Set(options.Flag, not store:Get(options.Flag))
+		if options.Ask and not store:Get(options.Flag) then
+			options.Ask(function()
+				store:Set(options.Flag, true)
+			end)
+			return
 		end
+		store:Set(options.Flag, not store:Get(options.Flag))
 	end)
 	return row
 end
@@ -266,8 +269,6 @@ function Card:Slider(options)
 		end
 	end, function(isHeld)
 		held:Set(isHeld and 1 or 0)
-	end, function()
-		return row.enabled
 	end)
 	return row
 end
@@ -370,9 +371,6 @@ function Card:Dropdown(options)
 		end)
 	end
 	row.frame.Activated:Connect(function()
-		if not row.enabled then
-			return
-		end
 		ui.Popups:EndHint(row)
 		open:Set(1)
 		ui.Popups:List({
@@ -403,6 +401,127 @@ function Card:MultiDropdown(options)
 	return self:Dropdown(options)
 end
 
+function Card:Pictures(options)
+	local ui, store = self.ui, self.ui.Store
+	local COLUMNS, LEAST, TALL, SPACE = 4, 88, 62, 6
+	local known = {}
+	for _, item in ipairs(options.Options) do
+		known[item.Key] = item
+	end
+	store:Define(options.Flag, options.Default or {}, function(value)
+		if not options.Multi then
+			return known[value] and value or nil
+		end
+		for key in pairs(value) do
+			if not known[key] then
+				value[key] = nil
+			end
+		end
+		return value
+	end)
+	local frame = self:Custom(math.ceil(#options.Options / COLUMNS) * (TALL + SPACE) - SPACE)
+	local cells, isOn = {}, true
+	local function isChosen(key)
+		local value = store:Get(options.Flag)
+		if options.Multi then
+			return value[key] == true
+		end
+		return value == key
+	end
+	local function drawCell(cell)
+		local pal, lit = ui.Theme.pal, cell.lit.v
+		local dim = isOn and 1 or 0.45
+		Kit.Fill(cell.frame, Mix(pal.Well, pal.RowHover, math.max(lit, cell.hover.v)), dim)
+		cell.stroke.Color, cell.stroke.Transparency = pal.Accent[1], 1 - lit * dim
+		if cell.setBright then
+			cell.setBright((0.4 + 0.15 * cell.hover.v * (1 - lit) + 0.6 * lit) * (isOn and 1 or 0.6))
+		else
+			cell.icon.ImageTransparency = 1 - (0.28 + 0.14 * cell.hover.v * (1 - lit) + 0.72 * lit) * dim
+		end
+		Kit.Ink(cell.name, Mix(pal.Muted, pal.Text, lit), dim)
+		Kit.Fill(cell.badge, pal.Accent, lit * dim)
+		Kit.Tint(cell.tick, pal.PillInk, lit * dim)
+	end
+	for index, item in ipairs(options.Options) do
+		local cell = { item = item }
+		cells[index] = cell
+		cell.frame = New("TextButton", { Name = item.Key, Text = "", AutoButtonColor = false }, frame)
+		Kit.Corner(cell.frame, 9)
+		cell.stroke = New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1.5 }, cell.frame)
+		if item.Make then
+			cell.icon, cell.setBright = item.Make()
+		end
+		if cell.icon then
+			cell.icon.AnchorPoint, cell.icon.Position, cell.icon.Size, cell.icon.Parent = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 4), UDim2.fromOffset(38, 38), cell.frame
+		else
+			cell.icon = Kit.Picture(cell.frame, item.Icon, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(30, 30) })
+			cell.icon.ImageColor3 = item.Tint or Color3.new(1, 1, 1)
+		end
+		cell.name = Kit.Text(cell.frame, { Name = "Name", Text = item.Short or item.Text, FontFace = Kit.Fonts.Medium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 2, 1, -20), Size = UDim2.new(1, -4, 0, 14) })
+		cell.badge = New("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(16, 16) }, cell.frame)
+		Kit.Corner(cell.badge, 8)
+		cell.tick = Kit.Picture(cell.badge, "check", { Name = "Tick", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(11, 11) })
+		local function draw()
+			if cell.lit and cell.hover then
+				drawCell(cell)
+			end
+		end
+		cell.lit, cell.hover = ui.Motion:Ease(isChosen(item.Key) and 1 or 0, draw), ui.Motion:Ease(0, draw)
+		Kit.Hover(cell.frame, function(isHovered)
+			cell.hover:Set(isHovered and 1 or 0)
+		end)
+		cell.frame.Activated:Connect(function()
+			if options.Multi then
+				local set = table.clone(store:Get(options.Flag))
+				set[item.Key] = not set[item.Key] or nil
+				store:Set(options.Flag, set)
+			else
+				store:Set(options.Flag, item.Key)
+			end
+		end)
+	end
+	local function place(columns)
+		for index, cell in ipairs(cells) do
+			local column, row = (index - 1) % columns, (index - 1) // columns
+			cell.frame.Position = UDim2.new(column / columns, column * SPACE / columns, 0, row * (TALL + SPACE))
+			cell.frame.Size = UDim2.new(1 / columns, -SPACE * (columns - 1) / columns, 0, TALL)
+		end
+	end
+	place(COLUMNS)
+	if options.IsLast then
+		local shown = COLUMNS
+		ui:Watch(frame, "AbsoluteSize", function()
+			local width = frame.AbsoluteSize.X / ui.scale.Scale
+			local columns = math.max(1, math.floor((width + SPACE) / (LEAST + SPACE)))
+			if width >= 1 and columns ~= shown then
+				shown = columns
+				place(columns)
+				local height = math.ceil(#cells / columns) * (TALL + SPACE) - SPACE
+				self.used += height - frame.Size.Y.Offset
+				frame.Size = UDim2.new(1, -2 * PADDING, 0, height)
+				self:Resize()
+			end
+		end)
+	end
+	local function drawAll()
+		for _, cell in ipairs(cells) do
+			drawCell(cell)
+		end
+	end
+	ui.Theme:Bind(drawAll)
+	store:OnChange(options.Flag, function()
+		for _, cell in ipairs(cells) do
+			cell.lit:Set(isChosen(cell.item.Key) and 1 or 0)
+		end
+	end)
+	if options.When then
+		ui:Depend(options.When, function(isEnabled)
+			isOn = isEnabled
+			drawAll()
+		end)
+	end
+end
+
 function Card:ThemeColor(options)
 	local ui = self.ui
 	local row = makeRow(self, options)
@@ -418,9 +537,7 @@ function Card:ThemeColor(options)
 		swatch:Draw(pal, paint, WithAlpha(pal.Text, 0.12))
 	end)
 	row.frame.Activated:Connect(function()
-		if row.enabled then
-			ui.Popups:Color({ Anchor = swatch.frame, Title = options.Text, Get = options.Get, Set = options.Set, HasAlpha = options.HasAlpha })
-		end
+		ui.Popups:Color({ Anchor = swatch.frame, Title = options.Text, Get = options.Get, Set = options.Set, HasAlpha = options.HasAlpha })
 	end)
 	return row
 end

@@ -10,6 +10,7 @@ local Settings = import("ui/settings")
 local Holiday = import("ui/holiday")
 local Notices = import("ui/notices")
 local Configs = import("ui/configs")
+local Intro = import("ui/intro")
 
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -171,7 +172,7 @@ function Window.new(options)
 	options.Title = options.Title or options.Name
 	options.Subtitle = options.Subtitle or ""
 	Assets.SetFolder(options.Folder)
-	local self = setmetatable({ connections = {}, tabs = {}, headings = {}, dependents = {}, unloads = {}, drags = {}, late = {}, options = options, isOpen = false, opening = "Zoom", turning = "Menu" }, Window)
+	local self = setmetatable({ connections = {}, tabs = {}, headings = {}, dependents = {}, unloads = {}, drags = {}, late = {}, options = options, isOpen = false, opening = "Zoom", turning = "Menu", filled = 1 }, Window)
 	function self.OnUnload(callback)
 		table.insert(self.unloads, callback)
 	end
@@ -330,7 +331,7 @@ function Window:Place()
 	self.root.Size = UDim2.fromOffset(width, height)
 	self.root.Visible = self.isOpen or self.isLifted
 	if self.isLifted then
-		local style = self.opening == "Zoom" and (not self.wasOpen or self.isUnloaded) and "Pop" or self.opening
+		local style = self.isArriving and "Fade" or self.opening == "Zoom" and (not self.wasOpen or self.isUnloaded) and "Pop" or self.opening
 		local toButton = Vector2.new(0, 34 - screen.Y / 2) - offset
 		local grown, x, y, alpha, revealed = Motion.Pose(style, self.isLaidOut and self.appear.v or 0, toButton)
 		self.scale.Scale = self.isLaidOut and scale * grown or scale
@@ -462,11 +463,14 @@ function Window:MakeSidebar()
 		Kit.Ink(subtitle, pal.Secondary, dim)
 		logo.Position = UDim2.fromOffset(12 + 2 * self.slim.v, 14)
 	end
+	self.drawLogo = function()
+		Kit.Tint(logo, self.Theme.pal.Logo, self.intro and not self.intro.isLanded and 0 or 1)
+	end
 	self.Theme:Bind(function()
 		local pal = self.Theme.pal
 		island:Draw(pal, pal.Island)
-		Kit.Tint(logo, pal.Logo)
-		self.pill:Draw(pal, pal.Well)
+		self.drawLogo()
+		self.pill:Draw(pal, pal.Well, nil, self.filled)
 		self.drawTitle()
 	end)
 	self.pillAt = self.Motion:Spring(0, function()
@@ -484,11 +488,27 @@ function Window:MakeSidebar()
 		for i, tab in ipairs(self.tabs) do
 			tab.button.Position = UDim2.fromOffset(8 - 18 * (1 - Motion.Stagger(self.entry.v, i, #self.tabs)), tab.y)
 		end
+		if self.isFilling then
+			self.isFilling = self.entry.v < 1
+			self:FillSidebar(Motion.EaseOut(self.entry.v))
+		end
 	end, 0.45)
 end
 
 function Window:LabelDim()
-	return math.clamp(1 - 2 * self.slim.v, 0, 1)
+	return math.clamp(1 - 2 * self.slim.v, 0, 1) * self.filled
+end
+
+function Window:FillSidebar(filled)
+	self.filled = filled
+	self.pill:Draw(self.Theme.pal, self.Theme.pal.Well, nil, filled)
+	self.drawTitle()
+	for _, draw in ipairs(self.headings) do
+		draw()
+	end
+	for _, tab in ipairs(self.tabs) do
+		tab.draw()
+	end
 end
 
 function Window:PlaceSidebar()
@@ -559,9 +579,9 @@ function Window:Tab(options)
 		Kit.Fill(button, pal.RowHover, hover.v * (1 - lit))
 		local side = 22 + 2.2 * strength
 		icon.Size = UDim2.fromOffset(side, side)
-		Kit.Tint(icon, pal.TabIcon, 0.62 + 0.38 * strength)
+		Kit.Tint(icon, pal.TabIcon, (0.62 + 0.38 * strength) * self.filled)
 		Kit.Ink(label, Mix(pal.Secondary, pal.Text, strength), self:LabelDim())
-		Kit.Fill(dot, pal.Accent, tab.running.v)
+		Kit.Fill(dot, pal.Accent, tab.running.v * self.filled)
 		dot.Position = UDim2.new(1, -14 + 7 * self.slim.v, 0.5 - 0.27 * self.slim.v, 0)
 	end
 	tab.button, tab.draw = button, draw
@@ -691,7 +711,7 @@ function Window:MakeContent()
 		local t = self.turn.v
 		self.body.GroupTransparency = 1 - Motion.EaseOut(t / 0.6)
 		if self.shown then
-			self.shown:Enter(t, self.turning, self.turnFrom)
+			self.shown:Enter(t, self.turnStyle, self.turnFrom)
 		end
 	end, 0.38)
 	self.bodyScale = New("UIScale", {}, self.body)
@@ -993,9 +1013,9 @@ function Window:RestPage()
 	end
 end
 
-function Window:Turn(from)
-	self.turnFrom = from
-	local isAtOnce = self.turning == "None" or self.Motion.isOff
+function Window:Turn(from, style)
+	self.turnFrom, self.turnStyle = from, style or self.turning
+	local isAtOnce = self.turnStyle == "None" or self.Motion.isOff
 	self.turn:Snap(isAtOnce and 1 or 0)
 	self.turn.draw()
 	self.turn:Set(1)
@@ -1039,7 +1059,7 @@ function Window:MakeOpenButton()
 		local side, grown = 26 + 2 * hover.v, 0.6 + 0.4 * t
 		logo.Size = UDim2.fromOffset(side * grown, side * grown)
 		button.frame.Size = UDim2.fromOffset(44 * grown, 44 * grown)
-		button.frame.Visible = t > 0.02 and self.isLaidOut == true and not self.isUnloaded
+		button.frame.Visible = t > 0.02 and self.isLaidOut == true and not self.isUnloaded and not self.intro
 	end
 	hover = self.Motion:Ease(0, draw)
 	self.Theme:Bind(draw)
@@ -1066,6 +1086,7 @@ function Window:Lift()
 end
 
 function Window:Land()
+	self.isArriving = false
 	if self.isLifted then
 		self.isLifted = false
 		self.root.Parent = self.gui
@@ -1080,8 +1101,8 @@ function Window:Move()
 	if appear.target == target then
 		return
 	end
-	local isAtOnce = self.opening == "None" or self.Motion.isOff
-	if self.isOpen and not isAtOnce and self.opening ~= "Fade" and appear.v < 0.5 then
+	local isAtOnce = self.opening == "None" and not self.isArriving or self.Motion.isOff
+	if self.isOpen and not isAtOnce and not self.isArriving and self.opening ~= "Fade" and appear.v < 0.5 then
 		self.entry:Snap(0)
 		self.entry.draw()
 		self.entry:Set(1)
@@ -1099,11 +1120,36 @@ function Window:Move()
 		appear.arrived()
 		return
 	end
-	appear.damping = self.opening == "Pop" and 0.72 or 1
+	appear.damping = self.opening == "Pop" and not self.isArriving and 0.72 or 1
 	appear.frequency = self.isOpen and 17 or 24
 	self.isScaling = true
 	self:Lift()
 	appear:Set(target)
+end
+
+function Window:Arrive()
+	self.isArriving = true
+	if not self.Motion.isOff then
+		self.entry:Snap(0)
+		self.isFilling = true
+		self.entry.draw()
+		if self.page then
+			self.turnId = (self.turnId or 0) + 1
+			self:RestPage()
+			self.turn:Snap(0)
+			self.turnFrom, self.turnStyle = Vector2.new(0, 28), "Cascade"
+			self.turn.draw()
+		end
+	end
+	self:Move()
+end
+
+function Window:Settle()
+	self.drawLogo()
+	self.entry:Set(1)
+	if self.page then
+		self:Turn(Vector2.new(0, 28), "Cascade")
+	end
 end
 
 function Window:Show(isOpen)
@@ -1111,6 +1157,18 @@ function Window:Show(isOpen)
 		return
 	end
 	self.isOpen = isOpen
+	if self.intro then
+		if isOpen then
+			return
+		end
+		self.intro:Stop()
+		if self.appear.target == 0 then
+			self.wasOpen = true
+			self:Land()
+			self.appear.draw()
+			return
+		end
+	end
 	if not isOpen then
 		self.Popups:Close()
 		self.Popups:EndHint()
@@ -1128,7 +1186,13 @@ function Window:Show(isOpen)
 				return
 			end
 			self.isLaidOut = true
-			if self.isOpen then
+			if self.isOpen and self.options.HasIntro and not self.Motion.isOff then
+				self.intro = Intro.new(self)
+				self.drawLogo()
+				self.intro:Play(function()
+					self:Move()
+				end)
+			elseif self.isOpen then
 				self:Move()
 			else
 				self.wasOpen = true
@@ -1172,7 +1236,10 @@ function Window:Unload(isAtOnce)
 	if self.isUnloaded then
 		return
 	end
-	local isSeen = self.isOpen and self.isLaidOut
+	if self.intro then
+		self.intro:Stop()
+	end
+	local isSeen = self.isOpen and self.isLaidOut and self.appear.target == 1
 	self.isUnloaded = true
 	if self.options.Unloading then
 		self.options.Unloading()

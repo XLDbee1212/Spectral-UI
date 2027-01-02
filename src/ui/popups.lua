@@ -115,6 +115,9 @@ function Popups:Size()
 end
 
 local function discard(popup)
+	for _, connection in ipairs(popup.follows) do
+		connection:Disconnect()
+	end
 	for _, object in ipairs(popup.borrowed) do
 		if object:IsDescendantOf(popup.holder) then
 			object.Parent = nil
@@ -127,7 +130,7 @@ function Popups:Open(x, y, width, height, opensUp, closed, dark)
 	self:Close(true)
 	self:EndHint()
 	local ui, pal = self.ui, self.ui.Theme.pal
-	local popup = { closed = closed, borrowed = {} }
+	local popup = { closed = closed, borrowed = {}, follows = {}, x = x, y = opensUp and y + height or y, top = y, height = height }
 	popup.holder = New("Frame", { Name = "Popup", ZIndex = 2, AnchorPoint = Vector2.new(0, opensUp and 1 or 0), Position = UDim2.fromOffset(x, opensUp and y + height or y) }, self.layer)
 	local shade = Kit.Shade(popup.holder, 16, 0.5, 12)
 	local panel = Kit.Ringed("Frame", { Name = "Panel", Size = UDim2.fromScale(1, 1), Active = true }, 12, popup.holder)
@@ -190,6 +193,30 @@ function Popups:Close(atOnce)
 	end
 end
 
+function Popups:Follow(popup, anchor)
+	local page = anchor:FindFirstAncestorWhichIsA("ScrollingFrame")
+	local startX, startY = self:Bounds(anchor)
+	local function move()
+		local x, y, _, height = self:Bounds(anchor)
+		local offX, offY = x - startX, y - startY
+		popup.holder.Position = UDim2.fromOffset(popup.x + offX, popup.y + offY)
+		if self.current ~= popup then
+			return
+		end
+		local _, menuHeight = self:Size()
+		local isSeen = popup.top + offY >= 0 and popup.top + popup.height + offY <= menuHeight
+		if page then
+			local _, top, _, high = self:Bounds(page)
+			local middle = y + height / 2
+			isSeen = isSeen and middle >= top and middle <= top + high
+		end
+		if not isSeen then
+			self:Close()
+		end
+	end
+	table.insert(popup.follows, anchor:GetPropertyChangedSignal("AbsolutePosition"):Connect(move))
+end
+
 local ITEM, TALL = 28, 38
 local LETTER, WIDEST = 7.6, 230
 
@@ -214,6 +241,7 @@ function Popups:List(options)
 	local opensUp = below < listHeight and above > below
 	listHeight = math.min(listHeight, math.max(below, above))
 	local popup = self:Open(x - 2, opensUp and y - 4 - listHeight or y + height + 4, width + 4, listHeight, opensUp, options.Closed)
+	self:Follow(popup, options.Anchor)
 	local canvas = #options.Options * (rowHeight + 2) - 2
 	local scrolls = canvas > listHeight - 12
 	local list = New("ScrollingFrame", {
@@ -391,11 +419,12 @@ end
 
 function Popups:Ask(question)
 	local ui, pal = self.ui, self.ui.Theme.pal
-	local width, height = 336, 138
+	local more = ((question.Lines or 2) - 2) * 17
+	local width, height = 336, 138 + more
 	local menuWidth, menuHeight = self:Size()
 	local popup = self:Open(math.floor((menuWidth - width) / 2), math.floor((menuHeight - height) / 2), width, height, false, nil, true)
 	local title = Kit.Text(popup.content, { Text = question.Title, TextSize = 15, Position = UDim2.fromOffset(24, 16), Size = UDim2.new(1, -48, 0, 16) })
-	local text = Kit.Text(popup.content, { Text = question.Text, FontFace = Kit.Fonts.Regular, TextWrapped = true, Position = UDim2.fromOffset(24, 42), Size = UDim2.new(1, -48, 0, 34) })
+	local text = Kit.Text(popup.content, { Text = question.Text, FontFace = Kit.Fonts.Regular, TextWrapped = true, Position = UDim2.fromOffset(24, 42), Size = UDim2.new(1, -48, 0, 34 + more) })
 	Kit.Ink(title, pal.Text)
 	Kit.Ink(text, pal.Secondary)
 	local cancel = Popups.Button(ui, popup.content, { Text = "Cancel", Clicked = function()
@@ -478,6 +507,7 @@ function Popups:Color(options)
 	local hue, saturation, value = paint[1]:ToHSV()
 	local alpha = paint[2]
 	local popup = self:Open(x, y, width, height, false)
+	self:Follow(popup, options.Anchor)
 	local content = popup.content
 	Kit.Ink(Kit.Text(content, { Text = options.Title, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 14) }), pal.Text)
 
